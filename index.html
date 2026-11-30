@@ -1014,26 +1014,39 @@ function drawHourly(vals){
 }
 function tfetch(url,opts,ms){
   return new Promise(function(resolve,reject){
-    var done=false, t=setTimeout(function(){if(!done){done=true;var e=new Error("timed out");e.name="TimeoutError";reject(e)}},ms||10000);
-    fetch(url,opts||{}).then(function(r){if(!done){done=true;clearTimeout(t);resolve(r)}},function(e){if(!done){done=true;clearTimeout(t);reject(e)}});
+    var o=Object.assign({},opts||{}), ac=window.AbortController?new AbortController():null;
+    if(ac)o.signal=ac.signal;
+    var done=false, t=setTimeout(function(){if(!done){done=true;var e=new Error("timed out");e.name="TimeoutError";reject(e);if(ac)ac.abort()}},ms||10000);
+    fetch(url,o).then(function(r){if(!done){done=true;clearTimeout(t);resolve(r)}},function(e){if(!done){done=true;clearTimeout(t);reject(e)}});
   });
 }
-function omFetch(url,key){
+// Try up to 3 times when Open-Meteo is slow, unreachable, or has a server error.
+function omFetch(url,key,attempt){
+  attempt=attempt||1;
+  return omOnce(url,key).catch(function(e){
+    if(!e.retry)throw e;
+    if(attempt>=3)throw new Error(e.message.replace(/[.\s]+$/,"")+" (tried 3 times)");
+    return new Promise(function(go){setTimeout(go,attempt*3000)}).then(function(){return omFetch(url,key,attempt+1)});
+  });
+}
+function retryable(msg){var e=new Error(msg);e.retry=true;return e}
+function omOnce(url,key){
   key=key||"hourly";
   return tfetch(url,{cache:"no-store"},10000).then(function(r){
     return r.text().then(function(txt){
       var j=null; try{j=JSON.parse(txt)}catch(x){}
       if(!r.ok||(j&&j.error)){
         var why=(j&&j.reason)?j.reason:(txt?txt.slice(0,150):"no details");
-        throw new Error("Open-Meteo answered HTTP "+r.status+(r.statusText?" "+r.statusText:"")+": "+why);
+        var msg="Open-Meteo answered HTTP "+r.status+(r.statusText?" "+r.statusText:"")+": "+why;
+        throw r.status>=500?retryable(msg):new Error(msg);
       }
       if(!j)throw new Error("Open-Meteo sent a reply that isn't valid data: "+txt.slice(0,100));
       if(!j[key]||!j[key].time)throw new Error("Open-Meteo reply had no "+key+" data. Reply began: "+txt.slice(0,150));
       return j;
     });
   },function(e){
-    if(e&&(e.name==="TimeoutError"||e.name==="AbortError"))throw new Error("No answer from Open-Meteo after 10 seconds (timed out)");
-    throw new Error("Couldn't reach Open-Meteo ("+((e&&e.message)||"network error")+"). Check your internet connection or an ad/content blocker");
+    if(e&&(e.name==="TimeoutError"||e.name==="AbortError"))throw retryable("No answer from Open-Meteo after 10 seconds (timed out)");
+    throw retryable("Couldn't reach Open-Meteo ("+((e&&e.message)||"network error")+"). Check your internet connection or an ad/content blocker");
   });
 }
 function errText(e){return ((e&&e.message)?e.message:String(e||"unknown error")).replace(/[.\s]+$/,"")}
