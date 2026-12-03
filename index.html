@@ -280,6 +280,10 @@ h1{animation:none}
     <div class="grid3" id="dltiles" style="margin-top:14px"></div>
   </section>
 
+  <h2>Solar noon in Portland</h2>
+  <p class="note" id="noonnote"></p>
+  <div class="chart" id="noonchart"></div>
+
   <h2>Tide clock: Cannon Beach</h2>
   <div class="cap" id="cap_tide">The ocean is on a schedule. Unlike me.</div>
   <section class="card weekcard tidecard">
@@ -813,7 +817,7 @@ function tick(){
 
   $("today").textContent=new Date(now).toLocaleDateString("en-US",{timeZone:TZ,weekday:"long",month:"long",day:"numeric",year:"numeric"});
   var p=pacificYMD(now);
-  var dkey=p.join("-"); if(dkey!==window.dlKey){window.dlKey=dkey;showDaylight(p)}
+  var dkey=p.join("-"); if(dkey!==window.dlKey){window.dlKey=dkey;showDaylight(p);setTimeout(function(){showNoon(p)},0)}
   var today=dayTimes(p[0],p[1],p[2]);
   var tm=new Date(Date.UTC(p[0],p[1]-1,p[2]+1));
   var tomorrow=dayTimes(tm.getUTCFullYear(),tm.getUTCMonth()+1,tm.getUTCDate());
@@ -1014,39 +1018,26 @@ function drawHourly(vals){
 }
 function tfetch(url,opts,ms){
   return new Promise(function(resolve,reject){
-    var o=Object.assign({},opts||{}), ac=window.AbortController?new AbortController():null;
-    if(ac)o.signal=ac.signal;
-    var done=false, t=setTimeout(function(){if(!done){done=true;var e=new Error("timed out");e.name="TimeoutError";reject(e);if(ac)ac.abort()}},ms||10000);
-    fetch(url,o).then(function(r){if(!done){done=true;clearTimeout(t);resolve(r)}},function(e){if(!done){done=true;clearTimeout(t);reject(e)}});
+    var done=false, t=setTimeout(function(){if(!done){done=true;var e=new Error("timed out");e.name="TimeoutError";reject(e)}},ms||10000);
+    fetch(url,opts||{}).then(function(r){if(!done){done=true;clearTimeout(t);resolve(r)}},function(e){if(!done){done=true;clearTimeout(t);reject(e)}});
   });
 }
-// Try up to 3 times when Open-Meteo is slow, unreachable, or has a server error.
-function omFetch(url,key,attempt){
-  attempt=attempt||1;
-  return omOnce(url,key).catch(function(e){
-    if(!e.retry)throw e;
-    if(attempt>=3)throw new Error(e.message.replace(/[.\s]+$/,"")+" (tried 3 times)");
-    return new Promise(function(go){setTimeout(go,attempt*3000)}).then(function(){return omFetch(url,key,attempt+1)});
-  });
-}
-function retryable(msg){var e=new Error(msg);e.retry=true;return e}
-function omOnce(url,key){
+function omFetch(url,key){
   key=key||"hourly";
   return tfetch(url,{cache:"no-store"},10000).then(function(r){
     return r.text().then(function(txt){
       var j=null; try{j=JSON.parse(txt)}catch(x){}
       if(!r.ok||(j&&j.error)){
         var why=(j&&j.reason)?j.reason:(txt?txt.slice(0,150):"no details");
-        var msg="Open-Meteo answered HTTP "+r.status+(r.statusText?" "+r.statusText:"")+": "+why;
-        throw r.status>=500?retryable(msg):new Error(msg);
+        throw new Error("Open-Meteo answered HTTP "+r.status+(r.statusText?" "+r.statusText:"")+": "+why);
       }
       if(!j)throw new Error("Open-Meteo sent a reply that isn't valid data: "+txt.slice(0,100));
       if(!j[key]||!j[key].time)throw new Error("Open-Meteo reply had no "+key+" data. Reply began: "+txt.slice(0,150));
       return j;
     });
   },function(e){
-    if(e&&(e.name==="TimeoutError"||e.name==="AbortError"))throw retryable("No answer from Open-Meteo after 10 seconds (timed out)");
-    throw retryable("Couldn't reach Open-Meteo ("+((e&&e.message)||"network error")+"). Check your internet connection or an ad/content blocker");
+    if(e&&(e.name==="TimeoutError"||e.name==="AbortError"))throw new Error("No answer from Open-Meteo after 10 seconds (timed out)");
+    throw new Error("Couldn't reach Open-Meteo ("+((e&&e.message)||"network error")+"). Check your internet connection or an ad/content blocker");
   });
 }
 function errText(e){return ((e&&e.message)?e.message:String(e||"unknown error")).replace(/[.\s]+$/,"")}
@@ -1269,6 +1260,45 @@ function showDaylight(p){
     var c=document.createElement("div"); c.className="note"; c.textContent=x[2];
     tile.appendChild(a);tile.appendChild(b);tile.appendChild(c);tl.appendChild(tile);
   });
+}
+
+// ---- Solar noon chart: every 5 days, 30 days back to 30 days forward ----
+function pacMin(ms){
+  var parts=new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:"numeric",minute:"numeric",second:"numeric",hourCycle:"h23"}).formatToParts(new Date(ms)), h=0,m=0,sc=0;
+  parts.forEach(function(q){if(q.type==="hour")h=+q.value;if(q.type==="minute")m=+q.value;if(q.type==="second")sc=+q.value});
+  return h*60+m+sc/60;
+}
+function clockLbl(min){var m=Math.round(min), h=Math.floor(m/60)%24, mm=m%60; return ((h+11)%12+1)+":"+(mm<10?"0":"")+mm+(h<12?" AM":" PM")}
+function showNoon(p){
+  var pts=[], off;
+  for(off=-30;off<=30;off+=5){
+    var d=new Date(Date.UTC(p[0],p[1]-1,p[2]+off)), t=dayTimes(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate());
+    if(!t)continue;
+    var noon=(t.rise+t.set)/2;
+    pts.push({off:off,min:pacMin(noon),d:d});
+  }
+  if(pts.length<3)return;
+  var mn=Infinity,mx=-Infinity; pts.forEach(function(q){mn=Math.min(mn,q.min);mx=Math.max(mx,q.min)});
+  var pad=Math.max(1,(mx-mn)*0.25), lo=mn-pad, hi=mx+pad;
+  var W=720,H=300,L=64,R=24,T=28,B=56, pw=W-L-R, ph=H-T-B;
+  function X(i){return L+pw*i/(pts.length-1)} function Y(v){return T+ph-ph*(v-lo)/(hi-lo)}
+  var svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Chart of the clock time of solar noon in Portland, every 5 days from 30 days ago to 30 days ahead"}), i;
+  for(i=0;i<=4;i++){var gv=lo+(hi-lo)*i/4, gy=Y(gv); svg.appendChild(el("line",{x1:L,x2:W-R,y1:gy,y2:gy,"class":"gl"})); svg.appendChild(el("text",{x:L-8,y:gy+4,"text-anchor":"end","class":"ax"},clockLbl(gv)))}
+  var dd="";
+  pts.forEach(function(q,k){dd+=(k?" L":"M")+X(k).toFixed(1)+","+Y(q.min).toFixed(1)});
+  svg.appendChild(el("path",{d:dd,"class":"tline"}));
+  pts.forEach(function(q,k){
+    var x=X(k), y=Y(q.min), now0=q.off===0;
+    svg.appendChild(el("circle",{cx:x,cy:y,r:now0?7:4.5,fill:now0?"#ff7a00":"#0a7ea4",stroke:"#1d2428","stroke-width":now0?2:1.5}));
+    var anchor=k===0?"start":(k===pts.length-1?"end":"middle");
+    svg.appendChild(el("text",{x:x,y:y-12,"text-anchor":anchor,"class":"ax",fill:now0?"#ff7a00":null,"font-weight":now0?"700":"400"},clockLbl(q.min).replace(" ","")));
+    if(k%2===0||now0)svg.appendChild(el("text",{x:x,y:H-30,"text-anchor":anchor,"class":"ax"},q.d.toLocaleDateString("en-US",{timeZone:"UTC",month:"short",day:"numeric"})));
+  });
+  svg.appendChild(el("text",{x:L+pw/2,y:H-6,"text-anchor":"middle","class":"ax"},"Clock time of solar noon in Portland (Pacific time). Orange dot = today."));
+  var c=$("noonchart"); c.textContent=""; c.appendChild(svg);
+  var first=pts[0], last=pts[pts.length-1], today=pts.filter(function(q){return q.off===0})[0];
+  var earliest=pts.reduce(function(a,b){return b.min<a.min?b:a}), latest=pts.reduce(function(a,b){return b.min>a.min?b:a});
+  $("noonnote").textContent="Solar noon is when the sun is highest in the sky. Today it is at about "+clockLbl(today.min)+". Over this stretch it ranges from "+clockLbl(earliest.min)+" to "+clockLbl(latest.min)+".";
 }
 
 // ---- Snow line, Mt. Hood (Open-Meteo freezing level) ----
