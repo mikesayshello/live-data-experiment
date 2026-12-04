@@ -280,9 +280,45 @@ h1{animation:none}
     <div class="grid3" id="dltiles" style="margin-top:14px"></div>
   </section>
 
-  <h2>Solar noon in Portland</h2>
+  <h2>Solar noon: four cities</h2>
   <p class="note" id="noonnote"></p>
   <div class="chart" id="noonchart"></div>
+  <div class="btnrow" id="noonrow">
+    <button type="button" class="toggle" id="pizzabtn" aria-expanded="false" aria-controls="pizzapanel">Solar Noon Pizza Story</button>
+  </div>
+  <article class="gloss story" id="pizzapanel" hidden>
+      <h3 class="storytitle">Noon at Gino's</h3>
+      <p class="storysub">A pizza parlor story about solar noon</p>
+      <p class="storylegend"><b class="card">Highlighted words</b> are the key ideas.</p>
+      <h4 class="chap"><span>Chapter 1</span>The sun that keeps moving</h4>
+      <p>Mike takes a job at Gino's Pizza in Portland. Gina, the owner, hands him an apron and points at the clock above the oven, which she keeps on standard time all year. "The lunch rush hits at <b class="card">solar noon</b>. That's when the sun is highest in the sky, and the whole street comes in. Be ready."</p>
+      <p>On his first week, in early September, the rush hits at 12:11. By early October it hits at 12:01. By early November it's 11:54. Mike checks his watch. "Gina, your sun is broken. It keeps showing up earlier."</p>
+      <p>Gina laughs and slides a pizza peel across the counter. "Sit down. Let me show you how a day works."</p>
+      <h4 class="chap"><span>Chapter 2</span>The pizza that spins</h4>
+      <p>She sets a pie on a turntable. "One full spin is one day. Our clock says every spin takes exactly 24 hours, like 24 equal slices. But watch." She spins the pie while walking the turntable slowly around the pizza stone. "Earth turns, and it also travels around the sun. By the time it finishes one spin, it has moved along its path, so it has to turn a little extra to face the sun again."</p>
+      <p>"So the time from one solar noon to the next is the <b class="card">solar day</b>," Mike says.</p>
+      <p>"Right. And the clock hands every slice of time the same size. The real sun doesn't."</p>
+      <h4 class="chap"><span>Chapter 3</span>Reason one: the oval pie</h4>
+      <p>Gina points at an oval pizza on the counter. "Earth's path around the sun is an <b class="card">oval orbit</b>, not a circle. In early January Earth is closest to the sun, so it travels fast, like a pie sliding off the peel. In early July it's farthest, so it slows down."</p>
+      <p>"And that changes the day?"</p>
+      <p>"When Earth moves faster along its path, it has to spin a bit extra to find the sun again, so each solar day runs slightly longer than 24 hours. When it moves slower, solar days run slightly shorter."</p>
+      <h4 class="chap"><span>Chapter 4</span>Reason two: the tilted pie</h4>
+      <p>She props the pizza stone up on one side. "Earth's axis is tilted, like this stone. That's the <b class="card">axial tilt</b>. The sun's yearly path runs along that tilt, but clocks follow the flat equator. Near the solstices the sun slides sideways more than it climbs, so solar days run longer. Near the equinoxes it's the other way around."</p>
+      <p>"Two small errors," Mike says. "One cook leaves the dough in too long, and another one's oven runs hot."</p>
+      <p>"And they stack. Add them up and solar noon wanders about 16 minutes early in early November and about 14 minutes late in mid-February, compared with a perfectly steady clock. That difference is called the <b class="card">equation of time</b>." She taps the chart on the wall. "That's your wave."</p>
+      <h4 class="chap"><span>Chapter 5</span>The cousin in Phoenix</h4>
+      <p>Gina's cousin Rosa runs Rosa's Pizza in Phoenix. Mike texts her: <i>When does your lunch rush start?</i> Rosa replies: <i>12:12.</i></p>
+      <p>"That's later than ours," Mike says. "We were at 11:54. Is her sun slower?"</p>
+      <p>"Same sun, same wave. Rosa's town sits farther from the center line of its time zone. Every degree of <b class="card">longitude</b> west of that line makes solar noon four minutes later on the clock. Same pizza, different oven spot."</p>
+      <p>Mike checks the chart. Rosa's line has the same wave as Gina's, shifted up by about 18 minutes.</p>
+      <h4 class="chap"><span>Chapter 6</span>The average pizza</h4>
+      <p>By February, solar noon at Gino's has climbed to 12:25. Mike has the shift down to the minute.</p>
+      <p>"One more thing," Gina says. "Over a whole year, the early days and the late days cancel out. The average solar day is exactly 24 hours. We call that <b class="card">mean solar time</b>."</p>
+      <p>"So the clock isn't wrong."</p>
+      <p>"It's the average pizza. Some are thin, some are thick, but the average comes out right."</p>
+      <p>At 12:25 the door chimes and the street pours in. Mike slides the first pie into the oven.</p>
+      <p class="theend">The End</p>
+  </article>
 
   <h2>Tide clock: Cannon Beach</h2>
   <div class="cap" id="cap_tide">The ocean is on a schedule. Unlike me.</div>
@@ -757,22 +793,23 @@ function $(id){return document.getElementById(id)}
 function rad(d){return d*Math.PI/180} function deg(r){return r*180/Math.PI}
 function mod(a,n){return ((a%n)+n)%n}
 // Standard almanac sunrise/sunset method. Returns UT hours or null.
-function sunUT(Y,M,D,rise){
+function sunUT(Y,M,D,rise,pl){
+  var LA=pl?pl[0]:LAT, LO=pl?pl[1]:LON;
   var N=Math.floor(275*M/9)-Math.floor((M+9)/12)*(1+Math.floor((Y-4*Math.floor(Y/4)+2)/3))+D-30;
-  var lh=LON/15, t=N+((rise?6:18)-lh)/24;
+  var lh=LO/15, t=N+((rise?6:18)-lh)/24;
   var Ma=0.9856*t-3.289;
   var L=mod(Ma+1.916*Math.sin(rad(Ma))+0.020*Math.sin(rad(2*Ma))+282.634,360);
   var RA=mod(deg(Math.atan(0.91764*Math.tan(rad(L)))),360);
   RA+=Math.floor(L/90)*90-Math.floor(RA/90)*90; RA/=15;
   var sd=0.39782*Math.sin(rad(L)), cd=Math.cos(Math.asin(sd));
-  var ch=(Math.cos(rad(90.833))-sd*Math.sin(rad(LAT)))/(cd*Math.cos(rad(LAT)));
+  var ch=(Math.cos(rad(90.833))-sd*Math.sin(rad(LA)))/(cd*Math.cos(rad(LA)));
   if(ch>1||ch<-1)return null;
   var H=(rise?360-deg(Math.acos(ch)):deg(Math.acos(ch)))/15;
   return mod(H+RA-0.06571*t-6.622-lh,24);
 }
 // Sunrise and sunset (as ms timestamps) for the Pacific calendar day Y-M-D.
-function dayTimes(Y,M,D){
-  var base=Date.UTC(Y,M-1,D), r=sunUT(Y,M,D,true), s=sunUT(Y,M,D,false);
+function dayTimes(Y,M,D,pl){
+  var base=Date.UTC(Y,M-1,D), r=sunUT(Y,M,D,true,pl), s=sunUT(Y,M,D,false,pl);
   if(r===null||s===null)return null;
   var rm=base+r*3600000, sm=base+s*3600000;
   while(sm<rm)sm+=86400000;
@@ -1263,42 +1300,59 @@ function showDaylight(p){
 }
 
 // ---- Solar noon chart: every 5 days, 30 days back to 30 days forward ----
-function pacMin(ms){
-  var parts=new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:"numeric",minute:"numeric",second:"numeric",hourCycle:"h23"}).formatToParts(new Date(ms)), h=0,m=0,sc=0;
+function pacMin(ms,tz){
+  var parts=new Intl.DateTimeFormat("en-US",{timeZone:tz||TZ,hour:"numeric",minute:"numeric",second:"numeric",hourCycle:"h23"}).formatToParts(new Date(ms)), h=0,m=0,sc=0;
   parts.forEach(function(q){if(q.type==="hour")h=+q.value;if(q.type==="minute")m=+q.value;if(q.type==="second")sc=+q.value});
   return h*60+m+sc/60;
 }
 function clockLbl(min){var m=Math.round(min), h=Math.floor(m/60)%24, mm=m%60; return ((h+11)%12+1)+":"+(mm<10?"0":"")+mm+(h<12?" AM":" PM")}
+// name, lat, lon, UTC offset in hours (standard time all year), color
+var NOONCITIES=[
+ ["Portland, Oregon (Pacific Standard Time)",null,null,-8,"#0a7ea4"],
+ ["Phoenix, Arizona (Mountain Standard Time)",33.4484,-112.0740,-7,"#b3361b"],
+ ["Minneapolis, Minnesota (Central Standard Time)",44.9778,-93.2650,-6,"#2e7d32"],
+ ["Jacksonville, Florida (Eastern Standard Time)",30.3322,-81.6557,-5,"#7b3fa0"]
+];
 function showNoon(p){
   var pts=[], off;
-  for(off=-30;off<=30;off+=5){
-    var d=new Date(Date.UTC(p[0],p[1]-1,p[2]+off)), t=dayTimes(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate());
-    if(!t)continue;
-    var noon=(t.rise+t.set)/2;
-    pts.push({off:off,min:pacMin(noon),d:d});
+  for(off=-180;off<=180;off+=5){
+    var d=new Date(Date.UTC(p[0],p[1]-1,p[2]+off)), y=d.getUTCFullYear(), m=d.getUTCMonth()+1, dd=d.getUTCDate(), row={off:off,d:d,v:[]}, ok=true;
+    NOONCITIES.forEach(function(c){
+      var t=dayTimes(y,m,dd,c[1]===null?undefined:[c[1],c[2]]);
+      if(!t){ok=false;return}
+      row.v.push((((t.rise+t.set)/120000+c[3]*60)%1440+1440)%1440);
+    });
+    if(ok)pts.push(row);
   }
   if(pts.length<3)return;
-  var mn=Infinity,mx=-Infinity; pts.forEach(function(q){mn=Math.min(mn,q.min);mx=Math.max(mx,q.min)});
-  var pad=Math.max(1,(mx-mn)*0.25), lo=mn-pad, hi=mx+pad;
-  var W=720,H=300,L=64,R=24,T=28,B=56, pw=W-L-R, ph=H-T-B;
+  var mn=Infinity,mx=-Infinity; pts.forEach(function(q){q.v.forEach(function(v){mn=Math.min(mn,v);mx=Math.max(mx,v)})});
+  var pad=Math.max(1,(mx-mn)*0.15), lo=mn-pad, hi=mx+pad;
+  var W=720,H=360,L=64,R=24,T=64,B=56, pw=W-L-R, ph=H-T-B;
   function X(i){return L+pw*i/(pts.length-1)} function Y(v){return T+ph-ph*(v-lo)/(hi-lo)}
-  var svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Chart of the clock time of solar noon in Portland, every 5 days from 30 days ago to 30 days ahead"}), i;
+  var svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Chart of the clock time of solar noon in Portland, Phoenix, Minneapolis and Jacksonville, every 5 days from 180 days ago to 180 days ahead, all on standard time"}), i;
   for(i=0;i<=4;i++){var gv=lo+(hi-lo)*i/4, gy=Y(gv); svg.appendChild(el("line",{x1:L,x2:W-R,y1:gy,y2:gy,"class":"gl"})); svg.appendChild(el("text",{x:L-8,y:gy+4,"text-anchor":"end","class":"ax"},clockLbl(gv)))}
-  var dd="";
-  pts.forEach(function(q,k){dd+=(k?" L":"M")+X(k).toFixed(1)+","+Y(q.min).toFixed(1)});
-  svg.appendChild(el("path",{d:dd,"class":"tline"}));
-  pts.forEach(function(q,k){
-    var x=X(k), y=Y(q.min), now0=q.off===0;
-    svg.appendChild(el("circle",{cx:x,cy:y,r:now0?7:4.5,fill:now0?"#ff7a00":"#0a7ea4",stroke:"#1d2428","stroke-width":now0?2:1.5}));
-    var anchor=k===0?"start":(k===pts.length-1?"end":"middle");
-    svg.appendChild(el("text",{x:x,y:y-12,"text-anchor":anchor,"class":"ax",fill:now0?"#ff7a00":null,"font-weight":now0?"700":"400"},clockLbl(q.min).replace(" ","")));
-    if(k%2===0||now0)svg.appendChild(el("text",{x:x,y:H-30,"text-anchor":anchor,"class":"ax"},q.d.toLocaleDateString("en-US",{timeZone:"UTC",month:"short",day:"numeric"})));
+  NOONCITIES.forEach(function(c,ci){
+    var lx=ci%2===0?L:L+330, ly=14+Math.floor(ci/2)*20;
+    svg.appendChild(el("line",{x1:lx,x2:lx+22,y1:ly,y2:ly,stroke:c[4],"stroke-width":3}));
+    svg.appendChild(el("text",{x:lx+28,y:ly+4,"class":"ax"},c[0]));
+    var dd=""; pts.forEach(function(q,k){dd+=(k?" L":"M")+X(k).toFixed(1)+","+Y(q.v[ci]).toFixed(1)});
+    svg.appendChild(el("path",{d:dd,"class":"tline",style:"stroke:"+c[4]}));
   });
-  svg.appendChild(el("text",{x:L+pw/2,y:H-6,"text-anchor":"middle","class":"ax"},"Clock time of solar noon in Portland (Pacific time). Orange dot = today."));
+  pts.forEach(function(q,k){
+    var x=X(k), now0=q.off===0;
+    if(now0){
+      svg.appendChild(el("line",{x1:x,x2:x,y1:T,y2:T+ph,stroke:"#ff7a00","stroke-width":1.5,"stroke-dasharray":"4 4"}));
+      NOONCITIES.forEach(function(c,ci){svg.appendChild(el("circle",{cx:x,cy:Y(q.v[ci]),r:6,fill:c[4],stroke:"#ff7a00","stroke-width":3}))});
+      svg.appendChild(el("text",{x:x,y:T-6,"text-anchor":"middle","class":"ax",fill:"#ff7a00","font-weight":"700"},"TODAY"));
+    }
+    var show=now0||k===0||k===pts.length-1||(k%8===0&&Math.abs(q.off)>20&&k>8&&k<pts.length-9);
+    if(show)svg.appendChild(el("text",{x:x,y:H-30,"text-anchor":k===0?"start":(k===pts.length-1?"end":"middle"),"class":"ax"},q.d.toLocaleDateString("en-US",{timeZone:"UTC",month:"short",day:"numeric"})));
+  });
+  svg.appendChild(el("text",{x:L+pw/2,y:H-6,"text-anchor":"middle","class":"ax"},"Clock time of solar noon, every city on standard time all year."));
   var c=$("noonchart"); c.textContent=""; c.appendChild(svg);
-  var first=pts[0], last=pts[pts.length-1], today=pts.filter(function(q){return q.off===0})[0];
-  var earliest=pts.reduce(function(a,b){return b.min<a.min?b:a}), latest=pts.reduce(function(a,b){return b.min>a.min?b:a});
-  $("noonnote").textContent="Solar noon is when the sun is highest in the sky. Today it is at about "+clockLbl(today.min)+". Over this stretch it ranges from "+clockLbl(earliest.min)+" to "+clockLbl(latest.min)+".";
+  var today=pts.filter(function(q){return q.off===0})[0], parts=[];
+  NOONCITIES.forEach(function(c,ci){parts.push(c[0].split(",")[0]+" "+clockLbl(today.v[ci]))});
+  $("noonnote").textContent="Solar noon is when the sun is highest in the sky. Today: "+parts.join(", ")+". Every city is shown on standard time all year, so daylight saving time never moves a line.";
 }
 
 // ---- Snow line, Mt. Hood (Open-Meteo freezing level) ----
@@ -1467,10 +1521,10 @@ showMoonTides(); setInterval(showMoonTides,600000);
 
 // ---- Show/hide buttons for the word list and the story ----
 (function(){
-  [["glossbtn","glosspanel","What do these words mean?","Hide the word list"],["storybtn","storypanel","Read the story","Hide the story"],["sixbtn","sixpanel","Six Sigma story","Hide the Six Sigma story"],["ewmbtn","ewmpanel","SAP EWM story","Hide the SAP EWM story"]].forEach(function(x){
+  [["glossbtn","glosspanel","What do these words mean?","Hide the word list"],["storybtn","storypanel","Read the story","Hide the story"],["sixbtn","sixpanel","Six Sigma story","Hide the Six Sigma story"],["ewmbtn","ewmpanel","SAP EWM story","Hide the SAP EWM story"],["pizzabtn","pizzapanel","Solar Noon Pizza Story","Hide the Solar Noon Pizza Story","noonrow"]].forEach(function(x){
     var btn=$(x[0]), panel=$(x[1]);
     btn.addEventListener("click",function(){
-      var open=panel.hasAttribute("hidden"), row=$("btnrow");
+      var open=panel.hasAttribute("hidden"), row=$(x[4]||"btnrow");
       if(open){
         row.insertAdjacentElement("afterend",panel); // newest panel goes right under the buttons, above the other one
         panel.removeAttribute("hidden");
