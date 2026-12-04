@@ -769,7 +769,7 @@ h1{animation:none}
   <div class="grid3" id="bartiles"></div>
   <div class="chart" id="barchart"></div>
 
-  <h2>Rain in the next 8 hours</h2>
+  <h2>Rain in the next 24 hours</h2>
   <p class="note" id="ncnote" aria-live="polite">Loading</p>
   <div class="cap" id="cap_nc"></div>
   <section class="card">
@@ -1212,13 +1212,13 @@ showRepos(); setInterval(showRepos,600000);
 var PHASECAP={"New Moon":"Invisible. Like my motivation on Mondays.","Waxing Crescent":"A tiny smile in the sky.","First Quarter":"Half a moon. Half the effort.","Waxing Gibbous":"Almost full. Fashionably late as always.","Full Moon":"Howl if you want to. No judgment.","Waning Gibbous":"Past its prime, still looking good.","Last Quarter":"Half a moon, half done, full of attitude.","Waning Crescent":"Running on fumes, like the rest of us."};
 function pick(a,seed){return a[seed%a.length]}
 
-// ---- Rain in the next 8 hours (Open-Meteo 15-minute forecast) ----
+// ---- Rain in the next 24 hours (Open-Meteo 15-minute forecast) ----
 var RAINTHR=0.004; // inches per 15 minutes (about 0.1 mm)
 function rainWord(v){return v<RAINTHR?"dry":(v<0.02?"light rain":(v<0.06?"steady rain":"heavy rain"))}
 function drawNowcast(slots){
   var W=720,H=230,L=56,R=14,T=14,B=48,i, mx=0;
   slots.forEach(function(q){mx=Math.max(mx,q.v)}); mx=Math.max(0.04,Math.ceil(mx/0.04)*0.04);
-  var svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Bar chart of forecast rain in each 15 minutes for the next 8 hours in Portland"});
+  var svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Bar chart of forecast rain in each 15 minutes for the next 24 hours in Portland"});
   var pw=W-L-R, ph=H-T-B;
   for(i=0;i<=4;i++){
     var y=T+ph-ph*i/4;
@@ -1231,18 +1231,18 @@ function drawNowcast(slots){
     var r=el("rect",{x:x,y:T+ph-h,width:bw*0.7,height:Math.max(h,q.v>=RAINTHR?2:0),"class":"bar"});
     r.appendChild(el("title",{},(k===0?"Right now":fmt(q.t))+": "+q.v.toFixed(3)+" in in this 15 minutes ("+rainWord(q.v)+")"));
     svg.appendChild(r);
-    if(k%4===0)svg.appendChild(el("text",{x:L+bw*k+bw/2,y:H-26,"text-anchor":"middle","class":"ax"},k===0?"now":fmt(q.t).replace(" ","")));
+    if(k%16===0)svg.appendChild(el("text",{x:L+bw*k+bw/2,y:H-26,"text-anchor":"middle","class":"ax"},k===0?"now":fmt(q.t).replace(" ","")));
   });
   svg.appendChild(el("text",{x:L+pw/2,y:H-4,"text-anchor":"middle","class":"ax"},"Forecast rain in each 15 minutes, inches"));
   var c=$("ncchart"); c.textContent=""; c.appendChild(svg);
 }
 function showNowcast(){
-  omFetch("https://api.open-meteo.com/v1/forecast?latitude=45.52&longitude=-122.68&minutely_15=precipitation&forecast_minutely_15=36&past_minutely_15=2&precipitation_unit=inch&timezone=America%2FLos_Angeles&timeformat=unixtime","minutely_15")
+  omFetch("https://api.open-meteo.com/v1/forecast?latitude=45.52&longitude=-122.68&minutely_15=precipitation&forecast_minutely_15=100&past_minutely_15=2&precipitation_unit=inch&timezone=America%2FLos_Angeles&timeformat=unixtime","minutely_15")
   .then(function(d){
     var t=d.minutely_15.time, p=d.minutely_15.precipitation, nowS=Date.now()/1000, now=Date.now(), slots=[], i;
     for(i=0;i<t.length;i++){ if(t[i]+900>nowS && typeof p[i]==="number") slots.push({t:t[i]*1000,v:p[i]}); }
-    slots=slots.slice(0,32);
-    if(slots.length<32)throw new Error("Open-Meteo only sent "+slots.length+" of the 32 fifteen-minute slots needed");
+    slots=slots.slice(0,96);
+    if(slots.length<96)throw new Error("Open-Meteo only sent "+slots.length+" of the 96 fifteen-minute slots needed");
     var total=0,mx=0; slots.forEach(function(q){total+=q.v;mx=Math.max(mx,q.v)});
     var big,sub,j,k2,N=slots.length;
     function nextRain(from){for(var q=from;q<N;q++){if(slots[q].v>=RAINTHR)return q}return -1}
@@ -1252,23 +1252,23 @@ function showNowcast(){
       if(j>=0){
         var m=Math.max(1,Math.round((slots[j].t-now)/60000));big="Raining now";sub="Looks like it eases off in about "+left(m*60000)+".";window.ncKind="stops";
         k2=nextRain(j); if(k2>=0)sub+=" Rain returns around "+fmt(slots[k2].t)+".";
-      }else{big="Raining now";sub="And it keeps going for the next 8 hours.";window.ncKind="keeps"}
+      }else{big="Raining now";sub="And it keeps going for the next 24 hours.";window.ncKind="keeps"}
     }else{
       j=nextRain(1);
       if(j>=0){
         var m2=Math.max(1,Math.round((slots[j].t-now)/60000));big="Rain in about "+left(m2*60000);sub="Expect "+rainWord(slots[j].v)+" to start around "+fmt(slots[j].t)+".";window.ncKind="soon";
         k2=nextDry(j); if(k2>=0)sub+=" It looks like it lasts about "+left(Math.max(15,Math.round((slots[k2].t-slots[j].t)/60000))*60000)+".";
-        else sub+=" It keeps going through the rest of the 8 hours.";
-      }else{big="Dry for 8 hours";sub="No rain expected through "+fmt(slots[N-1].t+900000)+".";window.ncKind="dry"}
+        else sub+=" It keeps going through the rest of the 24 hours.";
+      }else{big="Dry for 24 hours";sub="No rain expected through "+fmt(slots[N-1].t+900000)+".";window.ncKind="dry"}
     }
-    sub+=" Total forecast for the next 8 hours: "+total.toFixed(2)+" in.";
+    sub+=" Total forecast for the next 24 hours: "+total.toFixed(2)+" in.";
     $("ncbig").textContent=big; $("ncsub").textContent=sub;
     drawNowcast(slots);
     $("ncnote").className="note";
     $("ncnote").textContent="Forecast (modeled), not a radar or a rain gauge. The first couple of hours are the most reliable, and later hours are less certain. Updated "+new Date().toLocaleTimeString("en-US",{timeZone:TZ,hour:"numeric",minute:"2-digit"})+". Refreshes every 10 minutes.";
   }).catch(function(e){
     $("ncnote").className="note err";
-    $("ncnote").textContent="Couldn't load the 8-hour rain forecast. "+errText(e)+". (Will retry in 10 minutes.)";
+    $("ncnote").textContent="Couldn't load the 24-hour rain forecast. "+errText(e)+". (Will retry in 10 minutes.)";
   });
 }
 showNowcast(); setInterval(showNowcast,600000);
