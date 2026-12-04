@@ -125,6 +125,7 @@ section.card:nth-of-type(odd){background:#fffdf5}
 .tidewater{fill:rgba(30,107,255,.30)}
 .tidehandline{stroke:#0a7ea4;stroke-width:4;stroke-linecap:round}
 .tidetip{fill:#0a7ea4;stroke:var(--ink);stroke-width:1.5}
+.moontbl{width:100%;border-collapse:collapse;font-size:15px}.moontbl th,.moontbl td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}.moontbl th{font-size:13px;color:var(--muted)}.moontbl td.dk,.moontbl tr.today td.dk{background:#1d2b4f;color:#fff;font-weight:700}.moontbl tr.today td{font-weight:700;background:rgba(255,122,0,.12)}
 .tidesand{margin-top:6px}
 .tidepill{fill:#fff;stroke:#0a7ea4;stroke-width:2}
 .tidelvltxt{fill:var(--ink);font:700 12px system-ui,sans-serif}
@@ -319,6 +320,10 @@ h1{animation:none}
       <p>At 12:25 the door chimes and the street pours in. Mike slides the first pie into the oven.</p>
       <p class="theend">The End</p>
   </article>
+
+  <h2>Moonrise and moonset: next 14 days</h2>
+  <p class="note" id="moonnote"></p>
+  <div class="chart" id="moonchart"></div>
 
   <h2>Tide clock: Cannon Beach</h2>
   <div class="cap" id="cap_tide">The ocean is on a schedule. Unlike me.</div>
@@ -854,7 +859,7 @@ function tick(){
 
   $("today").textContent=new Date(now).toLocaleDateString("en-US",{timeZone:TZ,weekday:"long",month:"long",day:"numeric",year:"numeric"});
   var p=pacificYMD(now);
-  var dkey=p.join("-"); if(dkey!==window.dlKey){window.dlKey=dkey;showDaylight(p);setTimeout(function(){showNoon(p)},0)}
+  var dkey=p.join("-"); if(dkey!==window.dlKey){window.dlKey=dkey;showDaylight(p);setTimeout(function(){showNoon(p);showMoonChart(p)},0)}
   var today=dayTimes(p[0],p[1],p[2]);
   var tm=new Date(Date.UTC(p[0],p[1]-1,p[2]+1));
   var tomorrow=dayTimes(tm.getUTCFullYear(),tm.getUTCMonth()+1,tm.getUTCDate());
@@ -1362,6 +1367,44 @@ function showNoon(p){
   var today=pts.filter(function(q){return q.off===0})[0], parts=[];
   NOONCITIES.forEach(function(c,ci){parts.push(c[0].split(",")[0]+" "+clockLbl(today.v[ci]))});
   $("noonnote").textContent="Solar noon is when the sun is highest in the sky. Today: "+parts.join(", ")+". Every city is shown on standard time all year, so daylight saving time never moves a line.";
+}
+
+// ---- Moonrise and moonset chart (Portland, standard time all year) ----
+function moonCross(base,rising){
+  var h0=0.125, step=1200000, a=base, fa=moonAlt(a)-h0, n, b, fb;
+  for(n=0;n<72;n++){
+    b=a+step; fb=moonAlt(b)-h0;
+    if(rising?(fa<0&&fb>=0):(fa>=0&&fb<0)){
+      var lo=a, hi=b, k;
+      for(k=0;k<14;k++){var mid=(lo+hi)/2, fm=moonAlt(mid)-h0; if(rising?fm<0:fm>=0)lo=mid; else hi=mid}
+      return (lo+hi)/2;
+    }
+    a=b; fa=fb;
+  }
+  return null;
+}
+function showMoonChart(p){
+  var rows=[], off;
+  function sun(o){var d=new Date(Date.UTC(p[0],p[1]-1,p[2]+o)); return dayTimes(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate())}
+  for(off=0;off<14;off++){
+    var base=Date.UTC(p[0],p[1]-1,p[2]+off,8), r=moonCross(base,true), st=moonCross(base,false), noon=base+12*3600000;
+    var s0=sun(off), s1=sun(off+1), dark=0, k;
+    if(s0&&s1){for(k=s0.set;k<s1.rise;k+=300000){if(moonAlt(k)>0.125)dark+=5}}
+    function isDark(t){return t!==null&&s0&&(t<s0.rise||t>s0.set)}
+    rows.push({off:off,d:new Date(Date.UTC(p[0],p[1]-1,p[2]+off)),r:r===null?null:clockLbl((r-base)/60000),s:st===null?null:clockLbl((st-base)/60000),rd:isDark(r),sd:isDark(st),dark:dark,ph:phaseName(elong(noon)),il:Math.round(illum(noon)*100)});
+  }
+  var tbl=document.createElement("table"); tbl.className="moontbl";
+  var th=tbl.createTHead().insertRow();
+  ["Day","Moonrise","Moonset","Moon up in the dark","Moon"].forEach(function(h){var c=document.createElement("th"); c.textContent=h; th.appendChild(c)});
+  var tb=tbl.createTBody();
+  rows.forEach(function(q){
+    var tr=tb.insertRow(); if(q.off===0)tr.className="today";
+    var cells=[[q.off===0?"Today":q.d.toLocaleDateString("en-US",{timeZone:"UTC",weekday:"short",month:"short",day:"numeric"}),""],[q.r===null?"none":q.r,q.rd?"dk":""],[q.s===null?"none":q.s,q.sd?"dk":""],[q.dark>0?Math.floor(q.dark/60)+" h "+(q.dark%60)+" m":"None",q.dark>=60?"dk":""],[q.ph+" ("+q.il+"% lit)",""]];
+    cells.forEach(function(x){var c=tr.insertCell(); c.textContent=x[0]; if(x[1])c.className=x[1]});
+  });
+  var c=$("moonchart"); c.textContent=""; c.appendChild(tbl);
+  var td=rows[0];
+  $("moonnote").textContent="Next 14 days in Portland, on standard time all year. Dark blue means it happens in the dark, between sunset and the next sunrise. \"Moon up in the dark\" adds up the time the moon is above the horizon that night, from sunset to sunrise (twilight counts as dark). Today the moon rises at "+(td.r||"no time today")+" and sets at "+(td.s||"no time today")+".";
 }
 
 // ---- Snow line, Mt. Hood (Open-Meteo freezing level) ----
