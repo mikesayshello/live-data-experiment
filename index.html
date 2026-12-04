@@ -1338,6 +1338,15 @@ function showNoon(p){
     var dd=""; pts.forEach(function(q,k){dd+=(k?" L":"M")+X(k).toFixed(1)+","+Y(q.v[ci]).toFixed(1)});
     svg.appendChild(el("path",{d:dd,"class":"tline",style:"stroke:"+c[4]}));
   });
+  // label each city's earliest (low) and latest (high) solar noon with its time
+  NOONCITIES.forEach(function(c,ci){
+    var kl=0,kh=0; pts.forEach(function(q,k){if(q.v[ci]<pts[kl].v[ci])kl=k;if(q.v[ci]>pts[kh].v[ci])kh=k});
+    [kl,kh].forEach(function(k){
+      var x=X(k), y=Y(pts[k].v[ci]), left=ci<2;
+      svg.appendChild(el("circle",{cx:x,cy:y,r:4,fill:"#fff",stroke:c[4],"stroke-width":2.5}));
+      svg.appendChild(el("text",{x:x+(left?-8:8),y:y+4,"text-anchor":left?"end":"start","class":"ax",fill:c[4],"font-weight":"700"},clockLbl(pts[k].v[ci]).replace(" ","")));
+    });
+  });
   pts.forEach(function(q,k){
     var x=X(k), now0=q.off===0;
     if(now0){
@@ -1348,7 +1357,7 @@ function showNoon(p){
     var show=now0||k===0||k===pts.length-1||(k%8===0&&Math.abs(q.off)>20&&k>8&&k<pts.length-9);
     if(show)svg.appendChild(el("text",{x:x,y:H-30,"text-anchor":k===0?"start":(k===pts.length-1?"end":"middle"),"class":"ax"},q.d.toLocaleDateString("en-US",{timeZone:"UTC",month:"short",day:"numeric"})));
   });
-  svg.appendChild(el("text",{x:L+pw/2,y:H-6,"text-anchor":"middle","class":"ax"},"Clock time of solar noon, every city on standard time all year."));
+  svg.appendChild(el("text",{x:L+pw/2,y:H-6,"text-anchor":"middle","class":"ax"},"Clock time of solar noon, every city on standard time all year. Open dots = lowest and highest."));
   var c=$("noonchart"); c.textContent=""; c.appendChild(svg);
   var today=pts.filter(function(q){return q.off===0})[0], parts=[];
   NOONCITIES.forEach(function(c,ci){parts.push(c[0].split(",")[0]+" "+clockLbl(today.v[ci]))});
