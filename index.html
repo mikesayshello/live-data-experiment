@@ -1445,7 +1445,7 @@ function drawMoonSky(q){
   var head='<div style="text-align:center;font-weight:700;font-size:17px;margin:4px 0">View facing south: '+title+'</div>';
   if(t1===null){box.innerHTML=head+'<p class="note" style="text-align:center">The moon is not up at any point in the sky view on this day.</p>';return}
   function mlab(t){var m=Math.round((t-q.base)/60000); return clockLbl(m)+(m>=1440?" next day":"")}
-  function isDk(t){var s=q.s0; if(!s)return false; if(t<q.base+86400000)return t<s.rise||t>s.set; return q.s1?t<q.s1.rise:false}
+  function isDk(t){var s=q.s0, g=1800000; if(!s)return false; if(t<q.base+86400000)return t<s.rise-g||t>s.set+g; return q.s1?t<q.s1.rise-g:false}
   o+='<defs><linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1330"/><stop offset="1" stop-color="#3b4f86"/></linearGradient><linearGradient id="grg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3a2c"/><stop offset="1" stop-color="#121a14"/></linearGradient><radialGradient id="glowg"><stop offset="0" stop-color="#fff6c8" stop-opacity=".9"/><stop offset="1" stop-color="#fff6c8" stop-opacity="0"/></radialGradient></defs>';
   o+='<rect x="0" y="0" width="680" height="'+H+'" fill="url(#skyg)" rx="10"/>';
   o+='<path d="M0 '+H+' H680 V352 Q680 362 670 362 H10 Q0 362 0 352 Z" fill="url(#grg)"/>';
@@ -1479,8 +1479,8 @@ function drawMoonSky(q){
       o+='<path d="M'+mx+' '+f(py-rr)+' A'+rr+' '+rr+' 0 0 1 '+mx+' '+f(py+rr)+' A'+rx.toFixed(2)+' '+rr+' 0 0 '+sw+' '+mx+' '+f(py-rr)+' Z" fill="'+lit+'"'+tr+'/>';
     }
     var lx=f(Math.min(Math.max(px,130),550));
-    o+='<text x="'+lx+'" y="'+f(py-44)+'" text-anchor="middle" fill="#fff" style="font-size:14px;font-weight:700">Highest: '+Math.round(q.pk)+'\u00b0 up, '+q.pkL.replace(" (next day)"," next day")+'</text>';
-    o+='<text x="'+lx+'" y="'+f(py-28)+'" text-anchor="middle" fill="#cfd8ff" style="font-size:13px">'+q.pkPh+', '+Math.round(kk*100)+'% lit</text>';
+    o+='<text x="'+lx+'" y="'+f(py-44)+'" text-anchor="middle" stroke="#0b1330" stroke-width="4" paint-order="stroke" stroke-linejoin="round" fill="#fff" style="font-size:14px;font-weight:700">Highest: '+Math.round(q.pk)+'\u00b0 up, '+q.pkL.replace(" (next day)"," next day")+'</text>';
+    o+='<text x="'+lx+'" y="'+f(py-28)+'" text-anchor="middle" stroke="#0b1330" stroke-width="4" paint-order="stroke" stroke-linejoin="round" fill="#cfd8ff" style="font-size:13px">'+q.pkPh+', '+Math.round(kk*100)+'% lit</text>';
   }
   // hourly dots
   var hrs=(t1-t0)/3600000, stepH=Math.max(1,Math.ceil(hrs/8)), m0=Math.ceil(Math.round((t0-q.base)/60000)/60)*60, m;
@@ -1490,7 +1490,7 @@ function drawMoonSky(q){
     x=X(z); var y=Y(a);
     if(x<85)continue;
     if(peakIn&&Math.abs(x-px)<36&&Math.abs(y-py)<36)continue;
-    o+='<circle cx="'+f(x)+'" cy="'+f(y)+'" r="6" fill="'+(isDk(t)?"#fff6c8":"#0b1330")+'" stroke="#fff6c8" stroke-width="2"/><text x="'+f(x)+'" y="'+f(y-12)+'" text-anchor="middle" fill="#e8ecff" style="font-size:12px">'+clockLbl(m).replace(":00","")+'</text>';
+    o+='<circle cx="'+f(x)+'" cy="'+f(y)+'" r="6" fill="#fff6c8" stroke="#0b1330" stroke-width="1.5"/><text x="'+f(x)+'" y="'+f(y-12)+'" text-anchor="middle" fill="#e8ecff" style="font-size:12px">'+clockLbl(m).replace(":00","")+'</text>';
   }
   // rise / set markers
   function edge(t,txt,side){
@@ -1508,7 +1508,27 @@ function drawMoonSky(q){
   if(q.rt!==null)edge(q.rt,"Rises "+mlab(q.rt).replace(" next day","")+" • "+azLbl(moonAz(q.rt)),-1);
   var sT=q.rt!==null?q.pst:q.st;
   if(sT!==null)edge(sT,"Sets "+mlab(sT)+" • "+azLbl(moonAz(sT)),1);
-  o+='<circle cx="560" cy="20" r="6" fill="#0b1330" stroke="#fff6c8" stroke-width="2"/><text x="572" y="24" fill="#e8ecff" style="font-size:12px">daylight</text><circle cx="560" cy="40" r="6" fill="#fff6c8" stroke="#fff6c8" stroke-width="2"/><text x="572" y="44" fill="#e8ecff" style="font-size:12px">dark (after sunset)</text>';
+    // dark / light lines: half an hour after sunset until half an hour before sunrise
+  var MG=1800000, bnds=[];
+  if(q.s0){bnds.push([q.s0.rise-MG,"Light from",-1]); bnds.push([q.s0.set+MG,"Dark from",1])}
+  if(q.s1)bnds.push([q.s1.rise-MG,"Light from",-1]);
+  var drawn=0;
+  bnds.forEach(function(b){
+    var bt=b[0]; if(bt<t0||bt>t1)return;
+    var ba=moonAlt(bt), bz=moonAz(bt); drawn++;
+    if(bz<90||bz>270){
+      var lab2=b[1]+" "+mlab(bt);
+      if(bz<90)o+='<text x="10" y="'+(H-10)+'" fill="#fff6c8" style="font-size:12px;font-weight:700">\u25c4 '+lab2+'</text>';
+      else o+='<text x="670" y="'+(H-10)+'" text-anchor="end" fill="#fff6c8" style="font-size:12px;font-weight:700">'+lab2+' \u25ba</text>';
+      return;
+    }
+    var bx=X(bz);
+    o+='<line x1="'+f(bx)+'" y1="40" x2="'+f(bx)+'" y2="'+H+'" stroke="#fff6c8" stroke-opacity=".8" stroke-width="1.5" stroke-dasharray="6 4"/>';
+    var lab=b[1]+" "+mlab(bt).replace(" next day"," next day");
+    if(b[2]>0)o+='<text x="'+f(bx+7)+'" y="'+(H-10)+'" fill="#fff6c8" style="font-size:12px;font-weight:700">'+lab+' \u25ba</text>';
+    else o+='<text x="'+f(bx-7)+'" y="'+(H-10)+'" text-anchor="end" fill="#fff6c8" style="font-size:12px;font-weight:700">\u25c4 '+lab+'</text>';
+  });
+  if(!drawn){o+='<text x="340" y="'+(H-10)+'" text-anchor="middle" fill="#cfd8ff" style="font-size:13px">'+(isDk((t0+t1)/2)?"The moon is up in the dark the whole time":"The moon is up in daylight the whole time")+'</text>'}
   box.innerHTML=head+'<svg viewBox="0 0 680 372" width="100%" style="max-width:680px;display:block;margin:0 auto" role="img" aria-label="Moon path across the southern sky for '+title+'">'+o+'</svg>';
 }
 function showMoonChart(p){
@@ -1583,7 +1603,7 @@ function showMoonChart(p){
   var td=rows[0];
   $("moonnote").innerHTML="";
   var n1=document.createElement("span");
-  n1.textContent="Next 31 days in Portland, on standard time all year. Each time is followed by the compass direction: 0\u00b0 is north, 90\u00b0 east, 180\u00b0 south, 270\u00b0 west. \"Highest point\" is how many degrees up from the horizon (90\u00b0 is straight overhead; one fist at arm's length is about 10\u00b0). Tap a day to open its sky view and compass right under it (tap again to close). Dark blue means it happens in the dark, between sunset and the next sunrise. \"Best viewing window\" is the longest stretch in the dark when the moon is at least ";
+  n1.textContent="Next 31 days in Portland, on standard time all year. Each time is followed by the compass direction: 0\u00b0 is north, 90\u00b0 east, 180\u00b0 south, 270\u00b0 west. \"Highest point\" is how many degrees up from the horizon (90\u00b0 is straight overhead; one fist at arm's length is about 10\u00b0). Tap a day to open its sky view and compass right under it (tap again to close). Dark blue means it happens in the dark, between sunset and the next sunrise. In the sky view, the dashed line marks half an hour after sunset, when it is properly dark. \"Best viewing window\" is the longest stretch in the dark when the moon is at least ";
   var sel=document.createElement("select"); sel.id="moonmin";
   [10,20,30,45].forEach(function(v){var o=document.createElement("option"); o.value=v; o.textContent=v+"\u00b0"; if(v===moonMin)o.selected=true; sel.appendChild(o)});
   sel.onchange=function(){moonMin=+sel.value; showMoonChart(window.moonP)};
