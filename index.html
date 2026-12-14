@@ -125,7 +125,7 @@ section.card:nth-of-type(odd){background:#fffdf5}
 .tidewater{fill:rgba(30,107,255,.30)}
 .tidehandline{stroke:#0a7ea4;stroke-width:4;stroke-linecap:round}
 .tidetip{fill:#0a7ea4;stroke:var(--ink);stroke-width:1.5}
-.moontbl{width:100%;border-collapse:collapse;font-size:15px}.moontbl th,.moontbl td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}.moontbl th{font-size:13px;color:var(--muted)}.moontbl td.dk,.moontbl tr.today td.dk{background:#1d2b4f;color:#fff;font-weight:700}.moontbl tbody tr{cursor:pointer}.moontbl tr.sel td{box-shadow:inset 0 3px 0 #ff7a00,inset 0 -3px 0 #ff7a00}.moontbl tr.today td{font-weight:700;background:rgba(255,122,0,.12)}
+.moontbl{width:100%;border-collapse:collapse;font-size:15px}.moontbl th,.moontbl td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}.moontbl th{font-size:13px;color:var(--muted)}.moontbl td.dk,.moontbl tr.today td.dk{background:#1d2b4f;color:#fff;font-weight:700}.moontbl tbody tr{cursor:pointer}.moontbl tr.detail td{background:var(--surface);cursor:default;padding:10px 0;font-weight:400;color:var(--ink);box-shadow:none;border-bottom:3px solid #ff7a00}.moontbl tr.sel td{box-shadow:inset 0 3px 0 #ff7a00,inset 0 -3px 0 #ff7a00}.moontbl tr.today td{font-weight:700;background:rgba(255,122,0,.12)}
 .tidesand{margin-top:6px}
 .tidepill{fill:#fff;stroke:#0a7ea4;stroke-width:2}
 .tidelvltxt{fill:var(--ink);font:700 12px system-ui,sans-serif}
@@ -321,7 +321,7 @@ h1{animation:none}
       <p class="theend">The End</p>
   </article>
 
-  <h2>Moonrise and moonset: next 14 days</h2>
+  <h2>Moonrise and moonset: next 31 days</h2>
   <p class="note" id="moonnote"></p>
   <div class="chart" id="moonchart"></div>
 
@@ -1395,7 +1395,7 @@ function moonCross(base,rising){
   return null;
 }
 var moonMin=30;
-var moonSel=0;
+var moonSel=0, moonOpen=true;
 function drawMoonCompass(q){
   var cx=340, cy=225, R=150, o="";
   function P(az,r){var a=az*Math.PI/180; return [cx+r*Math.sin(a), cy-r*Math.cos(a)]}
@@ -1434,12 +1434,80 @@ function drawMoonCompass(q){
   var box=$("mooncompass");
   box.innerHTML='<div style="text-align:center;font-weight:700;font-size:17px;margin:4px 0">Moon compass: '+title+'</div><svg viewBox="0 0 680 510" width="100%" style="max-width:560px;display:block;margin:0 auto" role="img" aria-label="Moon compass for '+title+'">'+o+'</svg>';
 }
+function drawMoonSky(q){
+  var H=300, W=680, ky=3.2, k=3.6, o="";
+  function X(az){return 340+(az-180)*k}
+  function Y(al){return H-al*ky}
+  function f(n){return n.toFixed(1)}
+  var box=$("moonsky");
+  var title=q.off===0?"Today":q.d.toLocaleDateString("en-US",{timeZone:"UTC",weekday:"long",month:"long",day:"numeric"});
+  var t0=q.rt!==null?q.rt:q.base, t1=q.rt!==null?(q.pst!==null?q.pst:q.rt+86400000):(q.st!==null?q.st:null);
+  var head='<div style="text-align:center;font-weight:700;font-size:17px;margin:4px 0">View facing south: '+title+'</div>';
+  if(t1===null){box.innerHTML=head+'<p class="note" style="text-align:center">The moon is not up at any point in the sky view on this day.</p>';return}
+  function mlab(t){var m=Math.round((t-q.base)/60000); return clockLbl(m)+(m>=1440?" next day":"")}
+  function isDk(t){var s=q.s0; if(!s)return false; if(t<q.base+86400000)return t<s.rise||t>s.set; return q.s1?t<q.s1.rise:false}
+  o+='<defs><linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1330"/><stop offset="1" stop-color="#3b4f86"/></linearGradient><linearGradient id="grg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3a2c"/><stop offset="1" stop-color="#121a14"/></linearGradient><radialGradient id="glowg"><stop offset="0" stop-color="#fff6c8" stop-opacity=".9"/><stop offset="1" stop-color="#fff6c8" stop-opacity="0"/></radialGradient></defs>';
+  o+='<rect x="0" y="0" width="680" height="'+H+'" fill="url(#skyg)" rx="10"/>';
+  o+='<path d="M0 '+H+' H680 V340 Q680 350 670 350 H10 Q0 350 0 340 Z" fill="url(#grg)"/>';
+  var az,x;
+  for(az=90;az<=270;az+=15){x=X(az); o+='<line x1="'+f(x)+'" y1="'+H+'" x2="'+f(340+(x-340)*2.2)+'" y2="350" stroke="#fff" stroke-opacity=".10"/>'}
+  o+='<line x1="0" y1="'+H+'" x2="680" y2="'+H+'" stroke="#cfd8ff" stroke-opacity=".6" stroke-width="1.5"/>';
+  [[10,"10° (one fist)"],[30,"30°"],[60,"60°"]].forEach(function(a){
+    o+='<line x1="0" y1="'+f(Y(a[0]))+'" x2="680" y2="'+f(Y(a[0]))+'" stroke="#fff" stroke-opacity=".22" stroke-dasharray="4 5"/><text x="10" y="'+f(Y(a[0])-4)+'" fill="#cfd8ff" style="font-size:12px">'+a[1]+'</text>';
+  });
+  [[90,"E 90°"],[120,"120°"],[150,"150°"],[180,"S 180°"],[210,"210°"],[240,"240°"],[270,"W 270°"]].forEach(function(d){
+    var bold=d[0]%90===0, anc=d[0]===90?"start":d[0]===270?"end":"middle", xx=X(d[0])+(d[0]===90?8:d[0]===270?-8:0);
+    o+='<line x1="'+f(X(d[0]))+'" y1="'+(H-6)+'" x2="'+f(X(d[0]))+'" y2="'+(H+6)+'" stroke="#cfd8ff" stroke-width="1.5"/><text x="'+f(xx)+'" y="'+(H+26)+'" text-anchor="'+anc+'" fill="#e8ecff" style="font-size:'+(bold?15:12)+'px;font-weight:'+(bold?700:400)+'">'+d[1]+'</text>';
+  });
+  // path
+  var d="", pen=false, t, a, z, firstOut=null, lastOut=null;
+  for(t=t0;t<=t1;t+=300000){
+    a=moonAlt(t); if(a<0)continue; z=moonAz(t);
+    if(z<90||z>270){ if(z<90&&firstOut===null)firstOut=t; if(z>270)lastOut=t; pen=false; continue }
+    d+=(pen?"L":"M")+f(X(z))+" "+f(Y(a))+" "; pen=true;
+  }
+  o+='<path d="'+d+'" fill="none" stroke="#fff6c8" stroke-opacity=".55" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>';
+  // peak glow
+  var pz=moonAz(q.pkT), px=X(pz), py=Y(q.pk), peakIn=pz>=90&&pz<=270;
+  if(peakIn){
+    o+='<circle cx="'+f(px)+'" cy="'+f(py)+'" r="46" fill="url(#glowg)"/><circle cx="'+f(px)+'" cy="'+f(py)+'" r="14" fill="#fff6c8" stroke="#fff" stroke-width="1.5"/>';
+    o+='<text x="'+f(Math.min(Math.max(px,110),570))+'" y="'+f(py-26)+'" text-anchor="middle" fill="#fff" style="font-size:14px;font-weight:700">Highest: '+Math.round(q.pk)+'° up, '+q.pkL.replace(" (next day)"," next day")+'</text>';
+  }
+  // hourly dots
+  var hrs=(t1-t0)/3600000, stepH=Math.max(1,Math.ceil(hrs/8)), m0=Math.ceil(Math.round((t0-q.base)/60000)/60)*60, m;
+  for(m=m0;q.base+m*60000<=t1;m+=60*stepH){
+    t=q.base+m*60000; a=moonAlt(t); z=moonAz(t);
+    if(a<1.5||z<90||z>270)continue;
+    x=X(z); var y=Y(a);
+    if(x<85)continue;
+    if(peakIn&&Math.abs(x-px)<34&&Math.abs(y-py)<34)continue;
+    o+='<circle cx="'+f(x)+'" cy="'+f(y)+'" r="6" fill="'+(isDk(t)?"#fff6c8":"#0b1330")+'" stroke="#fff6c8" stroke-width="2"/><text x="'+f(x)+'" y="'+f(y-12)+'" text-anchor="middle" fill="#e8ecff" style="font-size:12px">'+clockLbl(m).replace(":00","")+'</text>';
+  }
+  // rise / set markers
+  function edge(t,txt,side){
+    var zz=moonAz(t), xx=X(zz), mid;
+    if(zz>=90&&zz<=270){
+      o+='<path d="M'+f(xx)+' '+(H+2)+' l-5 9 h10 z" fill="#fff6c8"/>';
+      mid=Math.min(Math.max(xx,100),580);
+      o+='<text x="'+f(mid)+'" y="'+(H+50)+'" text-anchor="middle" fill="#fff6c8" style="font-size:13px;font-weight:700">'+txt+'</text>';
+    } else if(side<0){
+      o+='<text x="10" y="'+(H+50)+'" fill="#fff6c8" style="font-size:13px;font-weight:700">◄ '+txt+'</text>';
+    } else {
+      o+='<text x="670" y="'+(H+50)+'" text-anchor="end" fill="#fff6c8" style="font-size:13px;font-weight:700">'+txt+' ►</text>';
+    }
+  }
+  if(q.rt!==null)edge(q.rt,"Rises "+mlab(q.rt).replace(" next day","")+" • "+azLbl(moonAz(q.rt)),-1);
+  var sT=q.rt!==null?q.pst:q.st;
+  if(sT!==null)edge(sT,"Sets "+mlab(sT)+" • "+azLbl(moonAz(sT)),1);
+  o+='<circle cx="400" cy="22" r="6" fill="#0b1330" stroke="#fff6c8" stroke-width="2"/><text x="412" y="26" fill="#e8ecff" style="font-size:12px">daylight</text><circle cx="490" cy="22" r="6" fill="#fff6c8" stroke="#fff6c8" stroke-width="2"/><text x="502" y="26" fill="#e8ecff" style="font-size:12px">dark (after sunset)</text>';
+  box.innerHTML=head+'<svg viewBox="0 0 680 360" width="100%" style="max-width:680px;display:block;margin:0 auto" role="img" aria-label="Moon path across the southern sky for '+title+'">'+o+'</svg>';
+}
 function showMoonChart(p){
   window.moonP=p;
   var rows=[], off, STEP=300000;
   function sun(o){var d=new Date(Date.UTC(p[0],p[1]-1,p[2]+o)); return dayTimes(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate())}
   function tl(base,t){var m=Math.round((t-base)/60000); return clockLbl(m)+(m>=1440?" (next day)":"")}
-  for(off=0;off<14;off++){
+  for(off=0;off<31;off++){
     var base=Date.UTC(p[0],p[1]-1,p[2]+off,8), r=moonCross(base,true), st=moonCross(base,false), noon=base+12*3600000;
     var s0=sun(off), s1=sun(off+1), dark=0, k;
     if(s0&&s1){for(k=s0.set;k<s1.rise;k+=STEP){if(moonAlt(k)>0.125)dark+=5}}
@@ -1459,7 +1527,7 @@ function showMoonChart(p){
     rows.push({off:off,d:new Date(Date.UTC(p[0],p[1]-1,p[2]+off)),
       r:r===null?null:tl(base,r), ra:r===null?"":azLbl(moonAz(r)), rar:r===null?null:moonAz(r), sar:st===null?null:moonAz(st), psL:(r!==null&&sa2!==null)?tl(base,sa2):null, psAz:(r!==null&&sa2!==null)?azLbl(moonAz(sa2)):null, psR:(r!==null&&sa2!==null)?moonAz(sa2):null, pkAzR:moonAz(pkT),
       s:st===null?null:tl(base,st), sa:st===null?"":azLbl(moonAz(st)),
-      rd:isDark(r),sd:isDark(st),dark:dark,
+      rd:isDark(r),sd:isDark(st),dark:dark,base:base,rt:r,st:st,pst:sa2,s0:s0,s1:s1,
       pk:pk,pkT:pkT,pkL:tl(base,pkT),pkDark:s0?isDark(pkT):false,pkAz:azLbl(moonAz(pkT)),
       win:bs===null?null:tl(base,bs)+" to "+tl(base,be+STEP),winMin:Math.round(bestLen/60000),
       ph:phaseName(elong(noon)),il:Math.round(illum(noon)*100)});
@@ -1482,17 +1550,27 @@ function showMoonChart(p){
     cells.forEach(function(x){var c=tr.insertCell(); c.textContent=x[0]; if(x[1])c.className=x[1]});
   });
   wrap.appendChild(tbl);
-  var c=$("moonchart"); c.textContent="";
-  var cbox=document.createElement("div"); cbox.id="mooncompass"; c.appendChild(cbox); c.appendChild(wrap);
   if(moonSel>=rows.length)moonSel=0;
-  var trs=tb.rows;
-  function pick(i){moonSel=i; var j; for(j=0;j<trs.length;j++)trs[j].classList.toggle("sel",j===i); drawMoonCompass(rows[i])}
-  for(var ri=0;ri<trs.length;ri++)(function(i){trs[i].onclick=function(){pick(i)}})(ri);
-  pick(moonSel);
+  var mains=[], ri; for(ri=0;ri<tb.rows.length;ri++)mains.push(tb.rows[ri]);
+  function pick(i,toggle){
+    var old=tb.querySelector("tr.detail"); if(old)old.remove();
+    var wasOpen=moonOpen;
+    if(toggle&&i===moonSel)moonOpen=!wasOpen; else moonOpen=true;
+    moonSel=i;
+    mains.forEach(function(t,j){t.classList.toggle("sel",j===i&&moonOpen)});
+    if(!moonOpen)return;
+    var dr=document.createElement("tr"); dr.className="detail"; var dc=dr.insertCell(); dc.colSpan=7;
+    dc.innerHTML='<div id="moonsky"></div><div id="mooncompass"></div>';
+    mains[i].after(dr);
+    drawMoonSky(rows[i]); drawMoonCompass(rows[i]);
+  }
+  var c=$("moonchart"); c.textContent=""; c.appendChild(wrap);
+  for(ri=0;ri<mains.length;ri++)(function(i){mains[i].onclick=function(){pick(i,true)}})(ri);
+  pick(moonSel,false);
   var td=rows[0];
   $("moonnote").innerHTML="";
   var n1=document.createElement("span");
-  n1.textContent="Next 14 days in Portland, on standard time all year. Each time is followed by the compass direction: 0\u00b0 is north, 90\u00b0 east, 180\u00b0 south, 270\u00b0 west. \"Highest point\" is how many degrees up from the horizon (90\u00b0 is straight overhead; one fist at arm's length is about 10\u00b0). Tap a row to see that day on the compass. Dark blue means it happens in the dark, between sunset and the next sunrise. \"Best viewing window\" is the longest stretch in the dark when the moon is at least ";
+  n1.textContent="Next 31 days in Portland, on standard time all year. Each time is followed by the compass direction: 0\u00b0 is north, 90\u00b0 east, 180\u00b0 south, 270\u00b0 west. \"Highest point\" is how many degrees up from the horizon (90\u00b0 is straight overhead; one fist at arm's length is about 10\u00b0). Tap a day to open its sky view and compass right under it (tap again to close). Dark blue means it happens in the dark, between sunset and the next sunrise. \"Best viewing window\" is the longest stretch in the dark when the moon is at least ";
   var sel=document.createElement("select"); sel.id="moonmin";
   [10,20,30,45].forEach(function(v){var o=document.createElement("option"); o.value=v; o.textContent=v+"\u00b0"; if(v===moonMin)o.selected=true; sel.appendChild(o)});
   sel.onchange=function(){moonMin=+sel.value; showMoonChart(window.moonP)};
