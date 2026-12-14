@@ -958,6 +958,17 @@ function moonAlt(ms){
   var H=mrad(mmod(gmst+MLON,360))-ra, phi=mrad(MLAT);
   return Math.asin(Math.sin(phi)*Math.sin(dec)+Math.cos(phi)*Math.cos(dec)*Math.cos(H))*180/Math.PI;
 }
+function moonAz(ms){
+  var m=moonPos(ms), T=m.T, eps=mrad(23.4393-0.0130042*T), lam=mrad(m.lon), bet=mrad(m.lat);
+  var ra=Math.atan2(Math.sin(lam)*Math.cos(eps)-Math.tan(bet)*Math.sin(eps),Math.cos(lam));
+  var dec=Math.asin(Math.sin(bet)*Math.cos(eps)+Math.cos(bet)*Math.sin(eps)*Math.sin(lam));
+  var gmst=280.46061837+360.98564736629*(jd(ms)-2451545);
+  var H=mrad(mmod(gmst+MLON,360))-ra, phi=mrad(MLAT);
+  var a=Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(phi)-Math.tan(dec)*Math.cos(phi))*180/Math.PI+180;
+  return mmod(a,360);
+}
+function compass16(d){return ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(d/22.5)%16]}
+function azLbl(d){return Math.round(d)%360+"° "+compass16(d)}
 // Next moonrise (rising=true) or moonset after ms, within 36 hours. Returns ms or null.
 function nextMoonEvent(ms,rising){
   var h0=0.125, step=300000, a=ms, fa=moonAlt(a)-h0, n, b, fb;
@@ -1383,28 +1394,66 @@ function moonCross(base,rising){
   }
   return null;
 }
+var moonMin=30;
 function showMoonChart(p){
-  var rows=[], off;
+  window.moonP=p;
+  var rows=[], off, STEP=300000;
   function sun(o){var d=new Date(Date.UTC(p[0],p[1]-1,p[2]+o)); return dayTimes(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate())}
+  function tl(base,t){var m=Math.round((t-base)/60000); return clockLbl(m)+(m>=1440?" (next day)":"")}
   for(off=0;off<14;off++){
     var base=Date.UTC(p[0],p[1]-1,p[2]+off,8), r=moonCross(base,true), st=moonCross(base,false), noon=base+12*3600000;
     var s0=sun(off), s1=sun(off+1), dark=0, k;
-    if(s0&&s1){for(k=s0.set;k<s1.rise;k+=300000){if(moonAlt(k)>0.125)dark+=5}}
+    if(s0&&s1){for(k=s0.set;k<s1.rise;k+=STEP){if(moonAlt(k)>0.125)dark+=5}}
     function isDark(t){return t!==null&&s0&&(t<s0.rise||t>s0.set)}
-    rows.push({off:off,d:new Date(Date.UTC(p[0],p[1]-1,p[2]+off)),r:r===null?null:clockLbl((r-base)/60000),s:st===null?null:clockLbl((st-base)/60000),rd:isDark(r),sd:isDark(st),dark:dark,ph:phaseName(elong(noon)),il:Math.round(illum(noon)*100)});
+    // highest point that day (midnight to midnight)
+    var pk=-90, pkT=null, f0=base, f1=base+86400000;
+    if(r!==null){f0=r; var sa2=moonCross(r+60000,false); f1=sa2===null?r+86400000:sa2} else if(st!==null){f1=st}
+    for(k=f0;k<=f1;k+=STEP){var al=moonAlt(k); if(al>pk){pk=al;pkT=k}}
+    // best viewing window: longest stretch in the dark with the moon at least moonMin degrees up
+    var bs=null, be=null, cs=null, bestLen=0;
+    if(s0&&s1){
+      for(k=s0.set;k<=s1.rise;k+=STEP){
+        if(moonAlt(k)>=moonMin){ if(cs===null)cs=k; var len=k-cs+STEP; if(len>bestLen){bestLen=len;bs=cs;be=k} }
+        else cs=null;
+      }
+    }
+    rows.push({off:off,d:new Date(Date.UTC(p[0],p[1]-1,p[2]+off)),
+      r:r===null?null:tl(base,r), ra:r===null?"":azLbl(moonAz(r)),
+      s:st===null?null:tl(base,st), sa:st===null?"":azLbl(moonAz(st)),
+      rd:isDark(r),sd:isDark(st),dark:dark,
+      pk:pk,pkT:pkT,pkL:tl(base,pkT),pkDark:s0?isDark(pkT):false,pkAz:azLbl(moonAz(pkT)),
+      win:bs===null?null:tl(base,bs)+" to "+tl(base,be+STEP),winMin:Math.round(bestLen/60000),
+      ph:phaseName(elong(noon)),il:Math.round(illum(noon)*100)});
   }
+  var wrap=document.createElement("div"); wrap.style.overflowX="auto";
   var tbl=document.createElement("table"); tbl.className="moontbl";
   var th=tbl.createTHead().insertRow();
-  ["Day","Moonrise","Moonset","Moon up in the dark","Moon"].forEach(function(h){var c=document.createElement("th"); c.textContent=h; th.appendChild(c)});
+  ["Day","Moonrise","Moonset","Highest point","Best viewing window","Up in the dark","Moon"].forEach(function(h){var c=document.createElement("th"); c.textContent=h; th.appendChild(c)});
   var tb=tbl.createTBody();
   rows.forEach(function(q){
     var tr=tb.insertRow(); if(q.off===0)tr.className="today";
-    var cells=[[q.off===0?"Today":q.d.toLocaleDateString("en-US",{timeZone:"UTC",weekday:"short",month:"short",day:"numeric"}),""],[q.r===null?"none":q.r,q.rd?"dk":""],[q.s===null?"none":q.s,q.sd?"dk":""],[q.dark>0?Math.floor(q.dark/60)+" h "+(q.dark%60)+" m":"None",q.dark>=60?"dk":""],[q.ph+" ("+q.il+"% lit)",""]];
+    var cells=[
+      [q.off===0?"Today":q.d.toLocaleDateString("en-US",{timeZone:"UTC",weekday:"short",month:"short",day:"numeric"}),""],
+      [q.r===null?"none":q.r+" \u2022 "+q.ra,q.rd?"dk":""],
+      [q.s===null?"none":q.s+" \u2022 "+q.sa,q.sd?"dk":""],
+      [Math.round(q.pk)+"\u00b0 at "+q.pkL+" \u2022 "+q.pkAz,q.pkDark?"dk":""],
+      [q.win===null?"None":q.win+" ("+Math.floor(q.winMin/60)+" h "+(q.winMin%60)+" m)",q.win===null?"":"dk"],
+      [q.dark>0?Math.floor(q.dark/60)+" h "+(q.dark%60)+" m":"None",q.dark>=60?"dk":""],
+      [q.ph+" ("+q.il+"% lit)",""]];
     cells.forEach(function(x){var c=tr.insertCell(); c.textContent=x[0]; if(x[1])c.className=x[1]});
   });
-  var c=$("moonchart"); c.textContent=""; c.appendChild(tbl);
+  wrap.appendChild(tbl);
+  var c=$("moonchart"); c.textContent=""; c.appendChild(wrap);
   var td=rows[0];
-  $("moonnote").textContent="Next 14 days in Portland, on standard time all year. Dark blue means it happens in the dark, between sunset and the next sunrise. \"Moon up in the dark\" adds up the time the moon is above the horizon that night, from sunset to sunrise (twilight counts as dark). Today the moon rises at "+(td.r||"no time today")+" and sets at "+(td.s||"no time today")+".";
+  $("moonnote").innerHTML="";
+  var n1=document.createElement("span");
+  n1.textContent="Next 14 days in Portland, on standard time all year. Each time is followed by the compass direction: 0\u00b0 is north, 90\u00b0 east, 180\u00b0 south, 270\u00b0 west. \"Highest point\" is how many degrees up from the horizon (90\u00b0 is straight overhead; one fist at arm's length is about 10\u00b0). Dark blue means it happens in the dark, between sunset and the next sunrise. \"Best viewing window\" is the longest stretch in the dark when the moon is at least ";
+  var sel=document.createElement("select"); sel.id="moonmin";
+  [10,20,30,45].forEach(function(v){var o=document.createElement("option"); o.value=v; o.textContent=v+"\u00b0"; if(v===moonMin)o.selected=true; sel.appendChild(o)});
+  sel.onchange=function(){moonMin=+sel.value; showMoonChart(window.moonP)};
+  var n2=document.createElement("span");
+  n2.textContent=" high. Today the moon rises at "+(td.r||"no time today")+" and sets at "+(td.s||"no time today")+".";
+  $("moonnote").appendChild(n1); $("moonnote").appendChild(sel); $("moonnote").appendChild(n2);
 }
 
 // ---- Snow line, Mt. Hood (Open-Meteo freezing level) ----
