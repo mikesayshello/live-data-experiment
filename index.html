@@ -1448,9 +1448,9 @@ function drawMoonSky(q){
   function isDk(t){var s=q.s0; if(!s)return false; if(t<q.base+86400000)return t<s.rise||t>s.set; return q.s1?t<q.s1.rise:false}
   o+='<defs><linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1330"/><stop offset="1" stop-color="#3b4f86"/></linearGradient><linearGradient id="grg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3a2c"/><stop offset="1" stop-color="#121a14"/></linearGradient><radialGradient id="glowg"><stop offset="0" stop-color="#fff6c8" stop-opacity=".9"/><stop offset="1" stop-color="#fff6c8" stop-opacity="0"/></radialGradient></defs>';
   o+='<rect x="0" y="0" width="680" height="'+H+'" fill="url(#skyg)" rx="10"/>';
-  o+='<path d="M0 '+H+' H680 V340 Q680 350 670 350 H10 Q0 350 0 340 Z" fill="url(#grg)"/>';
+  o+='<path d="M0 '+H+' H680 V352 Q680 362 670 362 H10 Q0 362 0 352 Z" fill="url(#grg)"/>';
   var az,x;
-  for(az=90;az<=270;az+=15){x=X(az); o+='<line x1="'+f(x)+'" y1="'+H+'" x2="'+f(340+(x-340)*2.2)+'" y2="350" stroke="#fff" stroke-opacity=".10"/>'}
+  for(az=90;az<=270;az+=15){x=X(az); o+='<line x1="'+f(x)+'" y1="'+H+'" x2="'+f(340+(x-340)*2.2)+'" y2="362" stroke="#fff" stroke-opacity=".10"/>'}
   o+='<line x1="0" y1="'+H+'" x2="680" y2="'+H+'" stroke="#cfd8ff" stroke-opacity=".6" stroke-width="1.5"/>';
   [[10,"10° (one fist)"],[30,"30°"],[60,"60°"]].forEach(function(a){
     o+='<line x1="0" y1="'+f(Y(a[0]))+'" x2="680" y2="'+f(Y(a[0]))+'" stroke="#fff" stroke-opacity=".22" stroke-dasharray="4 5"/><text x="10" y="'+f(Y(a[0])-4)+'" fill="#cfd8ff" style="font-size:12px">'+a[1]+'</text>';
@@ -1470,8 +1470,17 @@ function drawMoonSky(q){
   // peak glow
   var pz=moonAz(q.pkT), px=X(pz), py=Y(q.pk), peakIn=pz>=90&&pz<=270;
   if(peakIn){
-    o+='<circle cx="'+f(px)+'" cy="'+f(py)+'" r="46" fill="url(#glowg)"/><circle cx="'+f(px)+'" cy="'+f(py)+'" r="14" fill="#fff6c8" stroke="#fff" stroke-width="1.5"/>';
-    o+='<text x="'+f(Math.min(Math.max(px,110),570))+'" y="'+f(py-26)+'" text-anchor="middle" fill="#fff" style="font-size:14px;font-weight:700">Highest: '+Math.round(q.pk)+'° up, '+q.pkL.replace(" (next day)"," next day")+'</text>';
+    var kk=q.pkIl, rr=16, lit="#fff6c8", mx=f(px), my=f(py);
+    o+='<circle cx="'+mx+'" cy="'+my+'" r="46" fill="url(#glowg)" opacity="'+(0.12+0.88*kk).toFixed(2)+'"/>';
+    o+='<circle cx="'+mx+'" cy="'+my+'" r="'+rr+'" fill="#1c2545" stroke="#fff6c8" stroke-opacity=".55" stroke-width="1.5"/>';
+    if(kk>0.985){o+='<circle cx="'+mx+'" cy="'+my+'" r="'+rr+'" fill="'+lit+'"/>'}
+    else if(kk>0.015){
+      var rx=rr*Math.abs(1-2*kk), sw=kk<0.5?0:1, tr=q.pkWax?'':' transform="translate('+f(2*px)+',0) scale(-1,1)"';
+      o+='<path d="M'+mx+' '+f(py-rr)+' A'+rr+' '+rr+' 0 0 1 '+mx+' '+f(py+rr)+' A'+rx.toFixed(2)+' '+rr+' 0 0 '+sw+' '+mx+' '+f(py-rr)+' Z" fill="'+lit+'"'+tr+'/>';
+    }
+    var lx=f(Math.min(Math.max(px,130),550));
+    o+='<text x="'+lx+'" y="'+f(py-44)+'" text-anchor="middle" fill="#fff" style="font-size:14px;font-weight:700">Highest: '+Math.round(q.pk)+'\u00b0 up, '+q.pkL.replace(" (next day)"," next day")+'</text>';
+    o+='<text x="'+lx+'" y="'+f(py-28)+'" text-anchor="middle" fill="#cfd8ff" style="font-size:13px">'+q.pkPh+', '+Math.round(kk*100)+'% lit</text>';
   }
   // hourly dots
   var hrs=(t1-t0)/3600000, stepH=Math.max(1,Math.ceil(hrs/8)), m0=Math.ceil(Math.round((t0-q.base)/60000)/60)*60, m;
@@ -1480,7 +1489,7 @@ function drawMoonSky(q){
     if(a<1.5||z<90||z>270)continue;
     x=X(z); var y=Y(a);
     if(x<85)continue;
-    if(peakIn&&Math.abs(x-px)<34&&Math.abs(y-py)<34)continue;
+    if(peakIn&&Math.abs(x-px)<36&&Math.abs(y-py)<36)continue;
     o+='<circle cx="'+f(x)+'" cy="'+f(y)+'" r="6" fill="'+(isDk(t)?"#fff6c8":"#0b1330")+'" stroke="#fff6c8" stroke-width="2"/><text x="'+f(x)+'" y="'+f(y-12)+'" text-anchor="middle" fill="#e8ecff" style="font-size:12px">'+clockLbl(m).replace(":00","")+'</text>';
   }
   // rise / set markers
@@ -1499,8 +1508,8 @@ function drawMoonSky(q){
   if(q.rt!==null)edge(q.rt,"Rises "+mlab(q.rt).replace(" next day","")+" • "+azLbl(moonAz(q.rt)),-1);
   var sT=q.rt!==null?q.pst:q.st;
   if(sT!==null)edge(sT,"Sets "+mlab(sT)+" • "+azLbl(moonAz(sT)),1);
-  o+='<circle cx="400" cy="22" r="6" fill="#0b1330" stroke="#fff6c8" stroke-width="2"/><text x="412" y="26" fill="#e8ecff" style="font-size:12px">daylight</text><circle cx="490" cy="22" r="6" fill="#fff6c8" stroke="#fff6c8" stroke-width="2"/><text x="502" y="26" fill="#e8ecff" style="font-size:12px">dark (after sunset)</text>';
-  box.innerHTML=head+'<svg viewBox="0 0 680 360" width="100%" style="max-width:680px;display:block;margin:0 auto" role="img" aria-label="Moon path across the southern sky for '+title+'">'+o+'</svg>';
+  o+='<circle cx="560" cy="20" r="6" fill="#0b1330" stroke="#fff6c8" stroke-width="2"/><text x="572" y="24" fill="#e8ecff" style="font-size:12px">daylight</text><circle cx="560" cy="40" r="6" fill="#fff6c8" stroke="#fff6c8" stroke-width="2"/><text x="572" y="44" fill="#e8ecff" style="font-size:12px">dark (after sunset)</text>';
+  box.innerHTML=head+'<svg viewBox="0 0 680 372" width="100%" style="max-width:680px;display:block;margin:0 auto" role="img" aria-label="Moon path across the southern sky for '+title+'">'+o+'</svg>';
 }
 function showMoonChart(p){
   window.moonP=p;
@@ -1528,7 +1537,7 @@ function showMoonChart(p){
       r:r===null?null:tl(base,r), ra:r===null?"":azLbl(moonAz(r)), rar:r===null?null:moonAz(r), sar:st===null?null:moonAz(st), psL:(r!==null&&sa2!==null)?tl(base,sa2):null, psAz:(r!==null&&sa2!==null)?azLbl(moonAz(sa2)):null, psR:(r!==null&&sa2!==null)?moonAz(sa2):null, pkAzR:moonAz(pkT),
       s:st===null?null:tl(base,st), sa:st===null?"":azLbl(moonAz(st)),
       rd:isDark(r),sd:isDark(st),dark:dark,base:base,rt:r,st:st,pst:sa2,s0:s0,s1:s1,
-      pk:pk,pkT:pkT,pkL:tl(base,pkT),pkDark:s0?isDark(pkT):false,pkAz:azLbl(moonAz(pkT)),
+      pk:pk,pkT:pkT,pkIl:illum(pkT),pkWax:elong(pkT)<180,pkPh:phaseName(elong(pkT)),pkL:tl(base,pkT),pkDark:s0?isDark(pkT):false,pkAz:azLbl(moonAz(pkT)),
       win:bs===null?null:tl(base,bs)+" to "+tl(base,be+STEP),winMin:Math.round(bestLen/60000),
       ph:phaseName(elong(noon)),il:Math.round(illum(noon)*100)});
   }
