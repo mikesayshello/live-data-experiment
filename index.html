@@ -1395,7 +1395,7 @@ function moonCross(base,rising){
   return null;
 }
 var moonMin=30;
-var moonSel=0, moonOpen=true;
+var moonSel=0, moonOpen=true, moonCmp=false;
 function drawMoonCompass(q){
   var cx=340, cy=225, R=150, o="";
   function P(az,r){var a=az*Math.PI/180; return [cx+r*Math.sin(a), cy-r*Math.cos(a)]}
@@ -1560,9 +1560,13 @@ function showMoonChart(p){
     mains.forEach(function(t,j){t.classList.toggle("sel",j===i&&moonOpen)});
     if(!moonOpen)return;
     var dr=document.createElement("tr"); dr.className="detail"; var dc=dr.insertCell(); dc.colSpan=7;
-    dc.innerHTML='<div id="moonsky"></div><div id="mooncompass"></div>';
+    dc.innerHTML='<div id="moonsky"></div><div style="text-align:center;margin:12px 0"><button type="button" class="toggle" id="compassbtn" aria-expanded="false" aria-controls="mooncompass"></button></div><div id="mooncompass"></div>';
     mains[i].after(dr);
-    drawMoonSky(rows[i]); drawMoonCompass(rows[i]);
+    drawMoonSky(rows[i]);
+    var cb=$("compassbtn"), cm=$("mooncompass");
+    function showCmp(){cb.textContent=moonCmp?"Hide the moon compass":"Show the moon compass"; cb.setAttribute("aria-expanded",moonCmp?"true":"false"); cm.style.display=moonCmp?"block":"none"; if(moonCmp)drawMoonCompass(rows[i])}
+    cb.onclick=function(e){e.stopPropagation(); moonCmp=!moonCmp; showCmp()};
+    showCmp();
   }
   var c=$("moonchart"); c.textContent=""; c.appendChild(wrap);
   for(ri=0;ri<mains.length;ri++)(function(i){mains[i].onclick=function(){pick(i,true)}})(ri);
