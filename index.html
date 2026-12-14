@@ -1518,14 +1518,14 @@ function drawMoonSky(q){
     var ba=moonAlt(bt), bz=moonAz(bt); drawn++;
     if(bz<90||bz>270){
       var lab2=b[1]+" "+mlab(bt);
-      var note2="Moon then: "+azLbl(bz)+", "+Math.round(ba)+"\u00b0 up";
+      var note2="Moon at "+mlab(bt)+": "+azLbl(bz)+", "+Math.round(ba)+"\u00b0 up";
       if(bz<90)o+='<text x="10" y="'+(H-26)+'" fill="#e8ecff" style="font-size:12px">'+note2+'</text><text x="10" y="'+(H-10)+'" fill="#fff6c8" style="font-size:12px;font-weight:700">\u25c4 '+lab2+'</text>';
       else o+='<text x="670" y="'+(H-26)+'" text-anchor="end" fill="#e8ecff" style="font-size:12px">'+note2+'</text><text x="670" y="'+(H-10)+'" text-anchor="end" fill="#fff6c8" style="font-size:12px;font-weight:700">'+lab2+' \u25ba</text>';
       return;
     }
     var bx=X(bz);
     o+='<line x1="'+f(bx)+'" y1="40" x2="'+f(bx)+'" y2="'+H+'" stroke="#fff6c8" stroke-opacity=".8" stroke-width="1.5" stroke-dasharray="6 4"/>';
-    var lab=b[1]+" "+mlab(bt).replace(" next day"," next day"), note="Moon then: "+azLbl(bz)+", "+Math.round(ba)+"\u00b0 up";
+    var lab=b[1]+" "+mlab(bt).replace(" next day"," next day"), note="Moon at "+mlab(bt)+": "+azLbl(bz)+", "+Math.round(ba)+"\u00b0 up";
     o+='<circle cx="'+f(bx)+'" cy="'+f(Y(ba))+'" r="9" fill="none" stroke="#ff7a00" stroke-width="3"/><circle cx="'+f(bx)+'" cy="'+f(Y(ba))+'" r="3" fill="#ff7a00"/>';
     if(b[2]>0)o+='<text x="'+f(bx+7)+'" y="'+(H-26)+'" fill="#e8ecff" style="font-size:12px" stroke="#0b1330" stroke-width="3" paint-order="stroke">'+note+'</text><text x="'+f(bx+7)+'" y="'+(H-10)+'" fill="#fff6c8" style="font-size:12px;font-weight:700">'+lab+' \u25ba</text>';
     else o+='<text x="'+f(bx-7)+'" y="'+(H-26)+'" text-anchor="end" fill="#e8ecff" style="font-size:12px" stroke="#0b1330" stroke-width="3" paint-order="stroke">'+note+'</text><text x="'+f(bx-7)+'" y="'+(H-10)+'" text-anchor="end" fill="#fff6c8" style="font-size:12px;font-weight:700">\u25c4 '+lab+'</text>';
