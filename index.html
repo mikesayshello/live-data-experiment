@@ -1446,8 +1446,12 @@ function drawMoonSky(q){
   if(t1===null){box.innerHTML=head+'<p class="note" style="text-align:center">The moon is not up at any point in the sky view on this day.</p>';return}
   function mlab(t){var m=Math.round((t-q.base)/60000); return clockLbl(m)+(m>=1440?" next day":"")}
   function isDk(t){var s=q.s0, g=1800000; if(!s)return false; if(t<q.base+86400000)return t<s.rise-g||t>s.set+g; return q.s1?t<q.s1.rise-g:false}
+  // crop the empty sky above the highest thing we draw (arc, glow and the two label lines above the moon)
+  var topAlt=0, tt, ta, tz;
+  for(tt=t0;tt<=t1;tt+=600000){ta=moonAlt(tt); tz=moonAz(tt); if(ta>topAlt&&tz>=90&&tz<=270)topAlt=ta}
+  var ytop=Math.max(0,Math.floor((Y(topAlt)-70)/10)*10);
   o+='<defs><linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1330"/><stop offset="1" stop-color="#3b4f86"/></linearGradient><linearGradient id="grg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3a2c"/><stop offset="1" stop-color="#121a14"/></linearGradient><radialGradient id="glowg"><stop offset="0" stop-color="#fff6c8" stop-opacity=".9"/><stop offset="1" stop-color="#fff6c8" stop-opacity="0"/></radialGradient></defs>';
-  o+='<rect x="0" y="0" width="680" height="'+H+'" fill="url(#skyg)" rx="10"/>';
+  o+='<rect x="0" y="'+ytop+'" width="680" height="'+(H-ytop)+'" fill="url(#skyg)" rx="10"/>';
   o+='<path d="M0 '+H+' H680 V352 Q680 362 670 362 H10 Q0 362 0 352 Z" fill="url(#grg)"/>';
   var az,x;
   for(az=90;az<=270;az+=15){x=X(az); o+='<line x1="'+f(x)+'" y1="'+H+'" x2="'+f(340+(x-340)*2.2)+'" y2="362" stroke="#fff" stroke-opacity=".10"/>'}
@@ -1524,14 +1528,16 @@ function drawMoonSky(q){
       return;
     }
     var bx=X(bz);
-    o+='<line x1="'+f(bx)+'" y1="40" x2="'+f(bx)+'" y2="'+H+'" stroke="#fff6c8" stroke-opacity=".8" stroke-width="1.5" stroke-dasharray="6 4"/>';
+    o+='<line x1="'+f(bx)+'" y1="'+(ytop+8)+'" x2="'+f(bx)+'" y2="'+H+'" stroke="#fff6c8" stroke-opacity=".8" stroke-width="1.5" stroke-dasharray="6 4"/>';
     var lab=b[1]+" "+mlab(bt).replace(" next day"," next day"), note="Moon at "+mlab(bt)+": "+azLbl(bz)+", "+Math.round(ba)+"\u00b0 up";
     o+='<circle cx="'+f(bx)+'" cy="'+f(Y(ba))+'" r="9" fill="none" stroke="#ff7a00" stroke-width="3"/><circle cx="'+f(bx)+'" cy="'+f(Y(ba))+'" r="3" fill="#ff7a00"/>';
-    if(b[2]>0)o+='<text x="'+f(bx+7)+'" y="'+(H-26)+'" fill="#e8ecff" style="font-size:12px" stroke="#0b1330" stroke-width="3" paint-order="stroke">'+note+'</text><text x="'+f(bx+7)+'" y="'+(H-10)+'" fill="#fff6c8" style="font-size:12px;font-weight:700">'+lab+' \u25ba</text>';
-    else o+='<text x="'+f(bx-7)+'" y="'+(H-26)+'" text-anchor="end" fill="#e8ecff" style="font-size:12px" stroke="#0b1330" stroke-width="3" paint-order="stroke">'+note+'</text><text x="'+f(bx-7)+'" y="'+(H-10)+'" text-anchor="end" fill="#fff6c8" style="font-size:12px;font-weight:700">\u25c4 '+lab+'</text>';
+    if(b[2]>0){var dx=bx>470?674:bx+7, da=bx>470?' text-anchor="end"':'';
+      o+='<text x="'+f(dx)+'" y="'+(H-26)+'"'+da+' fill="#e8ecff" style="font-size:12px" stroke="#0b1330" stroke-width="3" paint-order="stroke">'+note+'</text><text x="'+f(dx)+'" y="'+(H-10)+'"'+da+' fill="#fff6c8" style="font-size:12px;font-weight:700" stroke="#0b1330" stroke-width="3" paint-order="stroke">'+lab+' \u25ba</text>';}
+    else{var lx2=bx<210?6:bx-7, la=bx<210?'':' text-anchor="end"';
+      o+='<text x="'+f(lx2)+'" y="'+(H-26)+'"'+la+' fill="#e8ecff" style="font-size:12px" stroke="#0b1330" stroke-width="3" paint-order="stroke">'+note+'</text><text x="'+f(lx2)+'" y="'+(H-10)+'"'+la+' fill="#fff6c8" style="font-size:12px;font-weight:700" stroke="#0b1330" stroke-width="3" paint-order="stroke">\u25c4 '+lab+'</text>';}
   });
   if(!drawn){o+='<text x="340" y="'+(H-10)+'" text-anchor="middle" fill="#cfd8ff" style="font-size:13px">'+(isDk((t0+t1)/2)?"The moon is up in the dark the whole time":"The moon is up in daylight the whole time")+'</text>'}
-  box.innerHTML=head+'<svg viewBox="0 0 680 372" width="100%" style="max-width:680px;display:block;margin:0 auto" role="img" aria-label="Moon path across the southern sky for '+title+'">'+o+'</svg>';
+  box.innerHTML=head+'<svg viewBox="0 '+ytop+' 680 '+(372-ytop)+'" width="100%" style="max-width:680px;display:block;margin:0 auto" role="img" aria-label="Moon path across the southern sky for '+title+'">'+o+'</svg>';
 }
 function showMoonChart(p){
   window.moonP=p;
